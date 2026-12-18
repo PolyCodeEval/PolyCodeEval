@@ -4,6 +4,7 @@ import type { CoverageDistribution, PromptQualitySummary } from './quality.types
 
 interface QualityChartsProps {
   coverage: CoverageDistribution
+  coverageMetric: string
   coverageLoading: boolean
   coverageError: string | null
   promptQuality: PromptQualitySummary
@@ -13,6 +14,7 @@ interface QualityChartsProps {
 
 export function QualityCharts({
   coverage,
+  coverageMetric,
   coverageLoading,
   coverageError,
   promptQuality,
@@ -22,9 +24,19 @@ export function QualityCharts({
   return (
     <div className="two-grid">
       <Panel
-        title="Coverage distributions"
-        subtitle="Per-project or per-task coverage, grouped by level and language."
+        title={`${coverageMetric} distributions`}
+        subtitle={
+          coverageMetric === 'Branch coverage'
+            ? 'One value per repository. Go branch coverage is unavailable.'
+            : 'One value per repository. L2/L3 use the target-scope rerun.'
+        }
       >
+        {!coverageLoading && !coverageError && coverage.total > 0 && (
+          <p>
+            {coverage.measured} of {coverage.total} tasks measured ·{' '}
+            {coverage.total - coverage.measured} unavailable
+          </p>
+        )}
         {coverageLoading ? (
           <Loading />
         ) : coverageError ? (

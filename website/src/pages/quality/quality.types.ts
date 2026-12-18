@@ -1,6 +1,7 @@
 import type { CoverageRow, PromptQualityRow } from '../../shared/types/benchmark'
 
 export interface QualityFilters {
+  metric: string
   level: string
   language: string
   project: string
@@ -10,6 +11,8 @@ export interface QualityFilters {
 export interface CoverageDistribution {
   groups: string[]
   values: number[][]
+  measured: number
+  total: number
 }
 
 export interface PromptQualitySummary {

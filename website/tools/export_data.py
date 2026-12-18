@@ -34,7 +34,7 @@ def export_benchmark_data() -> list[Path]:
     paths = [
         write_json("dataset/projects.json", dataset),
         write_json("results/aggregates.json", build_aggregates(records)),
-        write_json("quality/coverage.json", build_coverage()),
+        write_json("quality/coverage.json", build_coverage(dataset_task_sets)),
         write_json("results/tasks/l0.json", {"level": "L0", "records": records["L0"]}),
         write_json("results/tasks/l1.json", {"level": "L1", "records": records["L1"]}),
         write_json("results/tasks/l2.json", {"level": "L2", "records": records["L2"]}),

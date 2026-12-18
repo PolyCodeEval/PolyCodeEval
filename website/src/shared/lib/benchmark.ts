@@ -163,14 +163,20 @@ export const normalizeResults = (raw: unknown, defaults: Partial<ResultRow> = {}
 export const normalizeCoverage = (raw: unknown): CoverageRow[] => {
   const source =
     isObject(raw) && Array.isArray(raw.tasks) ? raw.tasks.filter(isObject) : rowsOf(raw)
-  return source.map((o) => ({
+  const branches =
+    isObject(raw) && Array.isArray(raw.branchTasks) ? raw.branchTasks.filter(isObject) : []
+  const normalize = (o: JsonRecord, metric: string): CoverageRow => ({
     level: text(o, 'level'),
     language: languageLabel(text(o, 'language', 'lang')),
     project: text(o, 'project', 'repository', 'repo'),
-    metric: text(o, 'metric', 'coverageType', 'coverage_type') || 'Coverage',
+    metric,
     value: ratio(o, 'value', 'coverage', 'rate'),
     raw: o,
-  }))
+  })
+  return [
+    ...source.map((row) => normalize(row, 'Line coverage')),
+    ...branches.map((row) => normalize(row, 'Branch coverage')),
+  ]
 }
 
 export const normalizePromptQuality = (raw: unknown): PromptQualityRow[] =>

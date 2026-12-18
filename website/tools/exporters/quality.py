@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import statistics
+from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
@@ -24,45 +25,98 @@ JUDGE_LABELS = {
 }
 
 
-def build_coverage() -> dict[str, Any]:
-    summary = load_json(FINAL / "coverage_report/summary.json")
+def _coverage_rows(
+    level: str, task_ids: set[str], report_dir: Path, *, branch: bool,
+) -> list[dict[str, Any]]:
+    if not report_dir.is_dir():
+        raise FileNotFoundError(f"Missing {level} coverage reports: {report_dir}")
+    details: dict[str, tuple[dict[str, Any], Path]] = {}
+    for path in sorted(report_dir.glob("*/*.json")):
+        report = load_json(path)
+        language = path.parent.name
+        declared = report["language"]
+        if ("javascript" if declared == "typescript" else declared) != language:
+            raise ValueError(f"Coverage language disagrees with dataset location: {path}")
+        for task, detail in report["tasks"].items():
+            task_id = f"{language}/{report['project']}/{task}"
+            if task_id not in task_ids or task_id in details:
+                raise ValueError(f"Unknown or duplicate {level} coverage task: {task_id}")
+            details[task_id] = (detail, path)
+
+    rows = []
+    for task_id in sorted(task_ids):
+        language, project, _ = task_id.split("/", 2)
+        detail, path = details.get(task_id, ({}, None))
+        rate = detail.get("branch_coverage_pct" if branch else "coverage_pct")
+        counts = "branches" if branch else "lines"
+        total = detail.get(f"{counts}_total")
+        reason = detail.get("unavailable_reason") or "not_measured_in_report"
+        if branch and language == "go":
+            rate, reason = None, "go_branch_coverage_not_supported"
+        elif branch and total == 0:
+            rate, reason = None, "no_measurable_branches"
+        if rate is not None and not 0 <= float(rate) <= 100:
+            raise ValueError(f"Invalid coverage percentage for {task_id}: {rate}")
+        rows.append({
+            "level": level,
+            "language": language,
+            "project": project,
+            "taskId": task_id,
+            "coverage": round_value(float(rate) / 100.0) if rate is not None else None,
+            f"{counts}Covered": detail.get(f"{counts}_covered"),
+            f"{counts}Total": total,
+            "sourceLink": source_link(path) if path else None,
+            "coverageSource": detail.get("coverage_source"),
+            "unavailableReason": reason if rate is None else None,
+        })
+    return rows
+
+
+def build_coverage(task_sets: dict[str, set[str]]) -> dict[str, Any]:
+    tasks, branch_tasks = [], []
+    for level, task_ids in task_sets.items():
+        line_root = FINAL / "coverage_report"
+        if level in {"L2", "L3"}:
+            line_root /= "task_scope_rerun"
+        tasks.extend(_coverage_rows(level, task_ids, line_root / level, branch=False))
+        branch_tasks.extend(_coverage_rows(
+            level, task_ids, FINAL / "coverage_branch_report" / level, branch=True,
+        ))
+
+    by_project: dict[tuple[str, str], dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
+    for row in tasks:
+        if row["coverage"] is not None:
+            by_project[row["language"], row["project"]][row["level"]].append(row["coverage"])
     projects = [{
-        "language": item["language"],
-        "project": item["project"],
-        "projectLineCoverage": round_value(float(item["project_line_coverage_pct"]) / 100.0),
+        "language": language,
+        "project": project,
+        "projectLineCoverage": round_value(statistics.mean(levels["L0"])),
         "levels": {
             level: {
-                "taskCount": value["count"],
-                "mean": round_value(float(value["avg_pct"]) / 100.0),
-                "minimum": round_value(float(value["min_pct"]) / 100.0),
-                "maximum": round_value(float(value["max_pct"]) / 100.0),
+                "taskCount": len(values),
+                "mean": round_value(statistics.mean(values)),
+                "minimum": min(values),
+                "maximum": max(values),
             }
-            for level, value in item.get("summary_by_level", {}).items()
+            for level, values in levels.items()
         },
-    } for item in summary["projects"]]
-    tasks = []
-    for level in EXPECTED_TASKS:
-        for path in sorted((FINAL / "coverage_report" / level).glob("*/*.json")):
-            row = load_json(path)
-            for task, detail in sorted((row.get("tasks") or {}).items()):
-                tasks.append({
-                    "level": level,
-                    "language": row["language"],
-                    "project": row["project"],
-                    "taskId": f"{row['language']}/{row['project']}/{task}",
-                    "coverage": round_value(float(detail["coverage_pct"]) / 100.0),
-                    "linesCovered": detail.get("lines_covered"),
-                    "linesTotal": detail.get("lines_total"),
-                    "sourceLink": source_link(path),
-                })
-    available = {level: sum(row["level"] == level for row in tasks) for level in EXPECTED_TASKS}
+    } for (language, project), levels in sorted(by_project.items())]
+
+    def available(rows: list[dict[str, Any]]) -> dict[str, int]:
+        return {
+            level: sum(row["level"] == level and row["coverage"] is not None for row in rows)
+            for level in EXPECTED_TASKS
+        }
+
     return {
         "projectCount": len(projects),
         "expectedTaskCounts": EXPECTED_TASKS,
-        "availableTaskCounts": available,
-        "coverageDefinition": "L0/L1 use project-level line coverage. L2/L3 use target-level coverage recorded by the language-specific coverage pipeline.",
+        "availableTaskCounts": available(tasks),
+        "availableBranchTaskCounts": available(branch_tasks),
+        "coverageDefinition": "L0/L1 cover whole repositories; L2/L3 cover target files and functions. L2/L3 line coverage uses the target-scope rerun. Branch coverage uses the separate branch reports and is unavailable for Go.",
         "projects": projects,
         "tasks": tasks,
+        "branchTasks": branch_tasks,
     }
 
 

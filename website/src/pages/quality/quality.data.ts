@@ -61,6 +61,7 @@ export function deriveQualityPageData(
 ): QualityPageData {
   const coverageRows = coverage.filter(
     (row) =>
+      row.metric === (filters.metric || 'Line coverage') &&
       (!filters.level || row.level === filters.level) &&
       (!filters.language || row.language === filters.language) &&
       (!filters.project || row.project === filters.project),
@@ -82,21 +83,31 @@ export function deriveQualityPageData(
 }
 
 function buildCoverageDistribution(rows: CoverageRow[]): CoverageDistribution {
-  const groups = unique(rows.map((row) => `${row.level} · ${row.language}`))
+  const byGroup = new Map<string, Map<string, { sum: number; count: number }>>()
+  let measured = 0
+  for (const row of rows) {
+    if (row.value === null) continue
+    measured++
+    const group = `${row.level} · ${row.language}`
+    const projects = byGroup.get(group) ?? new Map()
+    const tally = projects.get(row.project) ?? { sum: 0, count: 0 }
+    tally.sum += row.value
+    tally.count++
+    projects.set(row.project, tally)
+    byGroup.set(group, projects)
+  }
+  const groups = unique([...byGroup.keys()])
   const values = groups.map((group) => {
-    const sorted = rows
-      .filter((row) => `${row.level} · ${row.language}` === group)
-      .map((row) => row.value)
-      .filter((value): value is number => value !== null)
+    const sorted = [...byGroup.get(group)!.values()]
+      .map(({ sum, count }) => sum / count)
       .sort((a, b) => a - b)
 
-    if (!sorted.length) return [0, 0, 0, 0, 0]
     const quantile = (position: number) =>
       sorted[Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * position))] * 100
     return [quantile(0), quantile(0.25), quantile(0.5), quantile(0.75), quantile(1)]
   })
 
-  return { groups, values }
+  return { groups, values, measured, total: rows.length }
 }
 
 function buildPromptQualitySummary(rows: PromptQualityRow[]): PromptQualitySummary {

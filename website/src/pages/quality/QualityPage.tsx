@@ -26,7 +26,13 @@ const qualityColumns: ColumnDef<PromptQualityRow>[] = [
   },
 ]
 
-const initialFilters: QualityFilters = { level: '', language: '', project: '', judge: '' }
+const initialFilters: QualityFilters = {
+  metric: '',
+  level: '',
+  language: '',
+  project: '',
+  judge: '',
+}
 
 const communityQualityColumns: ColumnDef<CommunityQualityRow>[] = [
   { accessorKey: 'submissionId', header: 'Submission' },
@@ -59,6 +65,13 @@ export function QualityPage() {
       />
       <FilterBar onReset={reset}>
         <Field
+          label="Coverage metric"
+          value={filters.metric}
+          onChange={(value) => update('metric', value)}
+          options={['Branch coverage']}
+          placeholder="Line coverage"
+        />
+        <Field
           label="Level"
           value={filters.level}
           onChange={(value) => update('level', value)}
@@ -85,6 +98,7 @@ export function QualityPage() {
       </FilterBar>
       <QualityCharts
         coverage={pageData.coverageDistribution}
+        coverageMetric={filters.metric || 'Line coverage'}
         coverageLoading={coverage.loading}
         coverageError={coverage.error}
         promptQuality={pageData.promptQualitySummary}
