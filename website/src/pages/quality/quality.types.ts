@@ -8,6 +8,18 @@ export interface QualityFilters {
   judge: string
 }
 
+export const promptQualityJudges = {
+  sonnetScore: 'Claude Sonnet 4.6',
+  deepSeekScore: 'DeepSeek-V4-Pro',
+  gptScore: 'GPT-5.4',
+} as const
+
+export type PromptQualityTaskRow = Pick<
+  PromptQualityRow,
+  'taskId' | 'level' | 'language' | 'project'
+> &
+  Record<keyof typeof promptQualityJudges, number | null> & { averageScore: number | null }
+
 export interface CoverageDistribution {
   groups: string[]
   values: number[][]
@@ -22,7 +34,7 @@ export interface PromptQualitySummary {
 
 export interface QualityPageData {
   coverageRows: CoverageRow[]
-  qualityRows: PromptQualityRow[]
+  qualityRows: PromptQualityTaskRow[]
   coverageDistribution: CoverageDistribution
   promptQualitySummary: PromptQualitySummary
 }

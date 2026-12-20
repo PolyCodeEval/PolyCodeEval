@@ -2,12 +2,14 @@ import { normalizeCoverage, normalizePromptQuality } from '../../shared/lib/benc
 import { useJson } from '../../shared/hooks/data'
 import { unique } from '../../shared/hooks/query'
 import type { CoverageRow, PromptQualityRow } from '../../shared/types/benchmark'
-import type {
-  CoverageDistribution,
-  CommunityQualityRow,
-  PromptQualitySummary,
-  QualityFilters,
-  QualityPageData,
+import {
+  promptQualityJudges,
+  type CommunityQualityRow,
+  type CoverageDistribution,
+  type PromptQualitySummary,
+  type PromptQualityTaskRow,
+  type QualityFilters,
+  type QualityPageData,
 } from './quality.types'
 
 const normalizeCommunityQuality = (raw: unknown): CommunityQualityRow[] => {
@@ -70,16 +72,40 @@ export function deriveQualityPageData(
     (row) =>
       (!filters.level || row.level === filters.level) &&
       (!filters.language || row.language === filters.language) &&
-      (!filters.project || row.project === filters.project) &&
-      (!filters.judge || row.judge === filters.judge),
+      (!filters.project || row.project === filters.project),
   )
 
   return {
     coverageRows,
-    qualityRows,
+    qualityRows: groupPromptQualityByTask(qualityRows),
     coverageDistribution: buildCoverageDistribution(coverageRows),
-    promptQualitySummary: buildPromptQualitySummary(qualityRows),
+    promptQualitySummary: buildPromptQualitySummary(
+      qualityRows.filter((row) => !filters.judge || row.judge === filters.judge),
+    ),
   }
+}
+
+function groupPromptQualityByTask(rows: PromptQualityRow[]): PromptQualityTaskRow[] {
+  const tasks = new Map<string, PromptQualityRow[]>()
+  for (const row of rows) {
+    const key = `${row.level}/${row.taskId}`
+    const task = tasks.get(key)
+    if (task) task.push(row)
+    else tasks.set(key, [row])
+  }
+
+  return Array.from(tasks.values(), (taskRows) => {
+    const { taskId, level, language, project } = taskRows[0]
+    const scores = new Map(taskRows.map(({ judge, score }) => [judge, score]))
+    const sonnetScore = scores.get(promptQualityJudges.sonnetScore) ?? null
+    const deepSeekScore = scores.get(promptQualityJudges.deepSeekScore) ?? null
+    const gptScore = scores.get(promptQualityJudges.gptScore) ?? null
+    const averageScore =
+      sonnetScore === null || deepSeekScore === null || gptScore === null
+        ? null
+        : (sonnetScore + deepSeekScore + gptScore) / 3
+    return { taskId, level, language, project, sonnetScore, deepSeekScore, gptScore, averageScore }
+  })
 }
 
 function buildCoverageDistribution(rows: CoverageRow[]): CoverageDistribution {

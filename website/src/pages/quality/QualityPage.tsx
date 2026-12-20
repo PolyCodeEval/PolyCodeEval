@@ -8,20 +8,31 @@ import {
   Panel,
 } from '../../shared/components'
 import { unique, useQueryFilters } from '../../shared/hooks/query'
-import type { PromptQualityRow } from '../../shared/types/benchmark'
 import { QualityCharts } from './QualityCharts'
 import { deriveQualityPageData, useQualityData } from './quality.data'
-import type { CommunityQualityRow, QualityFilters } from './quality.types'
+import {
+  promptQualityJudges,
+  type CommunityQualityRow,
+  type PromptQualityTaskRow,
+  type QualityFilters,
+} from './quality.types'
 
-const qualityColumns: ColumnDef<PromptQualityRow>[] = [
+const qualityColumns: ColumnDef<PromptQualityTaskRow>[] = [
   { accessorKey: 'taskId', header: 'Task' },
   { accessorKey: 'level', header: 'Level' },
   { accessorKey: 'language', header: 'Language' },
   { accessorKey: 'project', header: 'Project' },
-  { accessorKey: 'judge', header: 'Judge' },
+  ...Object.entries(promptQualityJudges).map(
+    ([accessorKey, header]): ColumnDef<PromptQualityTaskRow> => ({
+      accessorKey,
+      header,
+      cell: (cell) => <NumberValue value={cell.getValue() as number | null} digits={3} />,
+    }),
+  ),
   {
-    accessorKey: 'score',
-    header: 'Score',
+    accessorKey: 'averageScore',
+    header: 'Average score',
+    sortDescFirst: false,
     cell: (cell) => <NumberValue value={cell.getValue() as number | null} />,
   },
 ]
@@ -90,7 +101,7 @@ export function QualityPage() {
           options={unique([...coverage.data, ...quality.data].map((row) => row.project))}
         />
         <Field
-          label="Judge"
+          label="Chart judge"
           value={filters.judge}
           onChange={(value) => update('judge', value)}
           options={unique(quality.data.map((row) => row.judge))}
