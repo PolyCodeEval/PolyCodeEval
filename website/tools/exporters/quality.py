@@ -17,6 +17,7 @@ PROMPT_QUALITY = {
     "L2": ("l2_prompt_score", ("sonnet4.6_judge", "dpskv4_judge", "gpt5.4_judge")),
     "L3": ("l3_prompt_score", ("sonnet4.6_judge", "dpskv4pro_judge", "gpt5.4_judge")),
 }
+PROMPT_QUALITY_REEVALUATIONS = Path(__file__).resolve().parents[1] / "data/prompt-quality-reevaluations.json"
 JUDGE_LABELS = {
     "sonnet4.6_judge": "Claude Sonnet 4.6",
     "dpskv4_judge": "DeepSeek-V4-Pro",
@@ -176,6 +177,21 @@ def build_prompt_quality(level: str) -> dict[str, Any]:
                 "descriptionPresent": row.get("description_present", row.get("descriptions_present")),
                 "sourceLink": source_link(path),
             }
+
+    reevaluations = load_json(PROMPT_QUALITY_REEVALUATIONS).get(level, {})
+    expected_judges = {JUDGE_LABELS[judge] for judge in judges}
+    for task_id, scores in reevaluations.items():
+        if task_id not in by_task or scores.keys() != expected_judges:
+            raise ValueError(f"Invalid prompt-quality reevaluation for {level}: {task_id}")
+        by_task[task_id]["judges"] = {
+            judge: {
+                "score": row["score"],
+                "completeEnough": row["completeEnough"],
+                "descriptionPresent": True,
+                "sourceLink": source_link(PROMPT_QUALITY_REEVALUATIONS),
+            }
+            for judge, row in scores.items()
+        }
     records = [by_task[key] for key in sorted(by_task)]
     return {
         "level": level,
