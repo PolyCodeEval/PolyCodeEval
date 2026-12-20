@@ -109,7 +109,7 @@ def iter_strings(value: Any) -> Iterable[str]:
 
 def validate_output(output: Path = OUTPUT) -> list[str]:
     required = {
-        "overview/summary.json", "dataset/projects.json", "results/aggregates.json", "quality/coverage.json",
+        "overview/summary.json", "dataset/projects.json", "results/aggregates.json",
         "quality/prompt-quality/index.json", "quality/prompt-quality/l0.json", "quality/prompt-quality/l2.json", "quality/prompt-quality/l3.json",
         "results/tasks/l0.json", "results/tasks/l1.json", "results/tasks/l2.json",
         *(f"results/tasks/l3-{language}.json" for language in LANGUAGES),
@@ -118,6 +118,8 @@ def validate_output(output: Path = OUTPUT) -> list[str]:
     errors: list[str] = []
     actual = {path.relative_to(output).as_posix() for path in output.rglob("*.json")}
     errors.extend(f"Missing output: {name}" for name in sorted(required - actual))
+    if "quality/coverage.json" in actual:
+        errors.append("Remove the legacy task-level coverage export from public/data.")
     payloads: dict[str, Any] = {}
     for relative in sorted(required & actual):
         try:
@@ -141,36 +143,6 @@ def validate_output(output: Path = OUTPUT) -> list[str]:
         errors.append(f"Dataset registry has {dataset.get('projectCount')} projects, expected 58")
     if dataset.get("taskCounts") != EXPECTED_TASKS:
         errors.append("Dataset registry task counts are invalid")
-
-    coverage = payloads.get("quality/coverage.json", {})
-    available = coverage.get("availableTaskCounts", {})
-    for row_key, count_key in (
-        ("tasks", "availableTaskCounts"), ("branchTasks", "availableBranchTaskCounts")
-    ):
-        counts = coverage.get(count_key, {})
-        for level, expected in EXPECTED_TASKS.items():
-            selected = [row for row in coverage.get(row_key, []) if row.get("level") == level]
-            if len(selected) != expected or len({row.get("taskId") for row in selected}) != expected:
-                errors.append(f"{level} {row_key}: coverage task inventory is incomplete or duplicated")
-            measured = 0
-            for row in selected:
-                value = row.get("coverage")
-                if value is None:
-                    if not row.get("unavailableReason"):
-                        errors.append(f"{row_key}: missing coverage reason for {row.get('taskId')}")
-                elif not isinstance(value, (int, float)) or not 0 <= value <= 1:
-                    errors.append(f"{row_key}: invalid coverage value for {row.get('taskId')}")
-                else:
-                    measured += 1
-                    if row_key == "branchTasks" and row.get("language") == "go":
-                        errors.append(f"{row_key}: Go branch coverage should be unavailable")
-                if row.get("language") not in LANGUAGES:
-                    errors.append(f"{row_key}: invalid language for {row.get('taskId')}")
-            if measured != counts.get(level):
-                errors.append(f"{level} {row_key}: available count disagrees with coverage records")
-    for level in ("L0", "L1"):
-        if available.get(level) != EXPECTED_TASKS[level]:
-            errors.append(f"{level} project-level coverage is incomplete")
 
     for level, expected in {"L0": 58, "L2": 150, "L3": 2324}.items():
         count = payloads.get(f"quality/prompt-quality/{level.lower()}.json", {}).get("taskCount")

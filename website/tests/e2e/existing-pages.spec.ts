@@ -23,7 +23,11 @@ test('paginated tables expose 20, 50, and 100 row sizes', async ({ page }) => {
   await expect(pageSize.locator('option')).toHaveText(['20', '50', '100'])
 })
 
-test('coverage distributions omit task counts', async ({ page }) => {
+test('coverage distributions work without publishing the task-level snapshot', async ({ page }) => {
+  const legacyAsset = await page.request.get('data/quality/coverage.json', {
+    headers: { Accept: 'application/json' },
+  })
+  expect(legacyAsset.status()).toBe(404)
   await page.goto('#/quality?level=L3')
   const chart = page.getByRole('img', { name: 'coverage-distributions visualization' })
   await expect(chart).toBeVisible()

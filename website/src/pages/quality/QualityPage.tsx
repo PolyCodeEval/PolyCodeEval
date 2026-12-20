@@ -65,14 +65,14 @@ const communityQualityColumns: ColumnDef<CommunityQualityRow>[] = [
 export function QualityPage() {
   const { coverage, quality, communityQuality } = useQualityData()
   const { filters, update, reset } = useQueryFilters(initialFilters)
-  const pageData = deriveQualityPageData(coverage.data, quality.data, filters)
+  const pageData = deriveQualityPageData(coverage, quality.data, filters)
 
   return (
     <>
       <PageHeader
         eyebrow="Input and test quality"
         title="Quality & Coverage"
-        description="Examine prompt-quality assessments and executable test coverage at project, file, and function granularity."
+        description="Explore repository-level test coverage and prompt scores for individual tasks."
       />
       <FilterBar onReset={reset}>
         <Field
@@ -92,13 +92,13 @@ export function QualityPage() {
           label="Language"
           value={filters.language}
           onChange={(value) => update('language', value)}
-          options={unique([...coverage.data, ...quality.data].map((row) => row.language))}
+          options={unique([...coverage, ...quality.data].map((row) => row.language))}
         />
         <Field
           label="Project"
           value={filters.project}
           onChange={(value) => update('project', value)}
-          options={unique([...coverage.data, ...quality.data].map((row) => row.project))}
+          options={unique([...coverage, ...quality.data].map((row) => row.project))}
         />
         <Field
           label="Chart judge"
@@ -110,8 +110,6 @@ export function QualityPage() {
       <QualityCharts
         coverage={pageData.coverageDistribution}
         coverageMetric={filters.metric || 'Line coverage'}
-        coverageLoading={coverage.loading}
-        coverageError={coverage.error}
         promptQuality={pageData.promptQualitySummary}
         promptQualityLoading={quality.loading}
         promptQualityError={quality.error}

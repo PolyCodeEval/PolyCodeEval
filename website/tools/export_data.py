@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate canonical static JSON snapshots for the PolyCodeEval website."""
+"""Generate canonical data snapshots for the PolyCodeEval website."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from exporters.dataset import build_dataset, task_sets_from_dataset
 from exporters.leaderboard import build_rankings, build_release_manifest
 from exporters.overview import build_manifest
 from exporters.prompts import build_prompt_catalog
-from exporters.quality import PROMPT_QUALITY, build_coverage, build_prompt_quality
+from exporters.quality import PROMPT_QUALITY, build_prompt_quality, write_coverage_chart
 from exporters.results import build_aggregates, build_result_records
 from exporters.statistics import build_l2_to_l3, build_significance
 from exporters.submission_templates import build_submission_assets
@@ -34,7 +34,7 @@ def export_benchmark_data() -> list[Path]:
     paths = [
         write_json("dataset/projects.json", dataset),
         write_json("results/aggregates.json", build_aggregates(records)),
-        write_json("quality/coverage.json", build_coverage(dataset_task_sets)),
+        write_coverage_chart(dataset_task_sets),
         write_json("results/tasks/l0.json", {"level": "L0", "records": records["L0"]}),
         write_json("results/tasks/l1.json", {"level": "L1", "records": records["L1"]}),
         write_json("results/tasks/l2.json", {"level": "L2", "records": records["L2"]}),

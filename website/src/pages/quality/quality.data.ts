@@ -1,11 +1,13 @@
-import { normalizeCoverage, normalizePromptQuality } from '../../shared/lib/benchmark'
+import { normalizePromptQuality } from '../../shared/lib/benchmark'
 import { useJson } from '../../shared/hooks/data'
 import { unique } from '../../shared/hooks/query'
-import type { CoverageRow, PromptQualityRow } from '../../shared/types/benchmark'
+import type { PromptQualityRow } from '../../shared/types/benchmark'
+import { coverageProjectValues } from './coverage-projects.generated'
 import {
   promptQualityJudges,
   type CommunityQualityRow,
   type CoverageDistribution,
+  type CoverageProject,
   type PromptQualitySummary,
   type PromptQualityTaskRow,
   type QualityFilters,
@@ -38,8 +40,11 @@ const normalizeCommunityQuality = (raw: unknown): CommunityQualityRow[] => {
   })
 }
 
+const coverage: CoverageProject[] = coverageProjectValues.map(
+  ([level, language, project, metric, value]) => ({ level, language, project, metric, value }),
+)
+
 export function useQualityData() {
-  const coverage = useJson('quality/coverage.json', normalizeCoverage, [])
   const qualityL0 = useJson('quality/prompt-quality/l0.json', normalizePromptQuality, [])
   const qualityL2 = useJson('quality/prompt-quality/l2.json', normalizePromptQuality, [])
   const qualityL3 = useJson('quality/prompt-quality/l3.json', normalizePromptQuality, [])
@@ -57,7 +62,7 @@ export function useQualityData() {
 }
 
 export function deriveQualityPageData(
-  coverage: CoverageRow[],
+  coverage: CoverageProject[],
   quality: PromptQualityRow[],
   filters: QualityFilters,
 ): QualityPageData {
@@ -76,7 +81,6 @@ export function deriveQualityPageData(
   )
 
   return {
-    coverageRows,
     qualityRows: groupPromptQualityByTask(qualityRows),
     coverageDistribution: buildCoverageDistribution(coverageRows),
     promptQualitySummary: buildPromptQualitySummary(
@@ -108,23 +112,17 @@ function groupPromptQualityByTask(rows: PromptQualityRow[]): PromptQualityTaskRo
   })
 }
 
-function buildCoverageDistribution(rows: CoverageRow[]): CoverageDistribution {
-  const byGroup = new Map<string, Map<string, { sum: number; count: number }>>()
-  for (const row of rows) {
-    if (row.value === null) continue
-    const group = `${row.level} · ${row.language}`
-    const projects = byGroup.get(group) ?? new Map()
-    const tally = projects.get(row.project) ?? { sum: 0, count: 0 }
-    tally.sum += row.value
-    tally.count++
-    projects.set(row.project, tally)
-    byGroup.set(group, projects)
+function buildCoverageDistribution(rows: CoverageProject[]): CoverageDistribution {
+  const byGroup = new Map<string, number[]>()
+  for (const { level, language, value } of rows) {
+    const group = `${level} · ${language}`
+    const values = byGroup.get(group)
+    if (values) values.push(value)
+    else byGroup.set(group, [value])
   }
   const groups = unique([...byGroup.keys()])
   const values = groups.map((group) => {
-    const sorted = [...byGroup.get(group)!.values()]
-      .map(({ sum, count }) => sum / count)
-      .sort((a, b) => a - b)
+    const sorted = byGroup.get(group)!.sort((a, b) => a - b)
 
     const quantile = (position: number) =>
       sorted[Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * position))] * 100

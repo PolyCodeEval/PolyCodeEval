@@ -1,5 +1,4 @@
 import type {
-  CoverageRow,
   DatasetRow,
   JsonRecord,
   Manifest,
@@ -159,25 +158,6 @@ export const normalizeResults = (raw: unknown, defaults: Partial<ResultRow> = {}
     sourceLink: sourceUrl(text(o, 'sourceLink', 'source_link', 'source')),
     raw: o,
   }))
-
-export const normalizeCoverage = (raw: unknown): CoverageRow[] => {
-  const source =
-    isObject(raw) && Array.isArray(raw.tasks) ? raw.tasks.filter(isObject) : rowsOf(raw)
-  const branches =
-    isObject(raw) && Array.isArray(raw.branchTasks) ? raw.branchTasks.filter(isObject) : []
-  const normalize = (o: JsonRecord, metric: string): CoverageRow => ({
-    level: text(o, 'level'),
-    language: languageLabel(text(o, 'language', 'lang')),
-    project: text(o, 'project', 'repository', 'repo'),
-    metric,
-    value: ratio(o, 'value', 'coverage', 'rate'),
-    raw: o,
-  })
-  return [
-    ...source.map((row) => normalize(row, 'Line coverage')),
-    ...branches.map((row) => normalize(row, 'Branch coverage')),
-  ]
-}
 
 export const normalizePromptQuality = (raw: unknown): PromptQualityRow[] =>
   rowsOf(raw).flatMap((o) => {

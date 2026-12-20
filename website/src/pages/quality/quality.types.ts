@@ -1,4 +1,4 @@
-import type { CoverageRow, PromptQualityRow } from '../../shared/types/benchmark'
+import type { PromptQualityRow } from '../../shared/types/benchmark'
 
 export interface QualityFilters {
   metric: string
@@ -20,6 +20,14 @@ export type PromptQualityTaskRow = Pick<
 > &
   Record<keyof typeof promptQualityJudges, number | null> & { averageScore: number | null }
 
+export interface CoverageProject {
+  level: string
+  language: string
+  project: string
+  metric: string
+  value: number
+}
+
 export interface CoverageDistribution {
   groups: string[]
   values: number[][]
@@ -31,7 +39,6 @@ export interface PromptQualitySummary {
 }
 
 export interface QualityPageData {
-  coverageRows: CoverageRow[]
   qualityRows: PromptQualityTaskRow[]
   coverageDistribution: CoverageDistribution
   promptQualitySummary: PromptQualitySummary

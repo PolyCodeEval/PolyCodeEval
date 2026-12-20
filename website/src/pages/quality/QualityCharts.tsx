@@ -5,8 +5,6 @@ import type { CoverageDistribution, PromptQualitySummary } from './quality.types
 interface QualityChartsProps {
   coverage: CoverageDistribution
   coverageMetric: string
-  coverageLoading: boolean
-  coverageError: string | null
   promptQuality: PromptQualitySummary
   promptQualityLoading: boolean
   promptQualityError: string | null
@@ -15,8 +13,6 @@ interface QualityChartsProps {
 export function QualityCharts({
   coverage,
   coverageMetric,
-  coverageLoading,
-  coverageError,
   promptQuality,
   promptQualityLoading,
   promptQualityError,
@@ -31,11 +27,7 @@ export function QualityCharts({
             : 'One value per repository. L2/L3 use the target-scope rerun.'
         }
       >
-        {coverageLoading ? (
-          <Loading />
-        ) : coverageError ? (
-          <ErrorState message={coverageError} />
-        ) : coverage.values.length ? (
+        {coverage.values.length ? (
           <Chart
             name="coverage-distributions"
             option={{

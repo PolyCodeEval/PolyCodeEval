@@ -52,15 +52,6 @@ export interface ResultRow {
   raw: JsonRecord
 }
 
-export interface CoverageRow {
-  level: string
-  language: string
-  project: string
-  metric: string
-  value: number | null
-  raw: JsonRecord
-}
-
 export interface PromptQualityRow {
   level: string
   language: string
