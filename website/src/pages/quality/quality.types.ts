@@ -23,8 +23,6 @@ export type PromptQualityTaskRow = Pick<
 export interface CoverageDistribution {
   groups: string[]
   values: number[][]
-  measured: number
-  total: number
 }
 
 export interface PromptQualitySummary {

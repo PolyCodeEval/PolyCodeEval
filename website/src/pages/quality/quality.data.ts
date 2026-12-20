@@ -110,10 +110,8 @@ function groupPromptQualityByTask(rows: PromptQualityRow[]): PromptQualityTaskRo
 
 function buildCoverageDistribution(rows: CoverageRow[]): CoverageDistribution {
   const byGroup = new Map<string, Map<string, { sum: number; count: number }>>()
-  let measured = 0
   for (const row of rows) {
     if (row.value === null) continue
-    measured++
     const group = `${row.level} · ${row.language}`
     const projects = byGroup.get(group) ?? new Map()
     const tally = projects.get(row.project) ?? { sum: 0, count: 0 }
@@ -133,7 +131,7 @@ function buildCoverageDistribution(rows: CoverageRow[]): CoverageDistribution {
     return [quantile(0), quantile(0.25), quantile(0.5), quantile(0.75), quantile(1)]
   })
 
-  return { groups, values, measured, total: rows.length }
+  return { groups, values }
 }
 
 function buildPromptQualitySummary(rows: PromptQualityRow[]): PromptQualitySummary {

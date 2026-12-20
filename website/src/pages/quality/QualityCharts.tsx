@@ -31,12 +31,6 @@ export function QualityCharts({
             : 'One value per repository. L2/L3 use the target-scope rerun.'
         }
       >
-        {!coverageLoading && !coverageError && coverage.total > 0 && (
-          <p>
-            {coverage.measured} of {coverage.total} tasks measured ·{' '}
-            {coverage.total - coverage.measured} unavailable
-          </p>
-        )}
         {coverageLoading ? (
           <Loading />
         ) : coverageError ? (

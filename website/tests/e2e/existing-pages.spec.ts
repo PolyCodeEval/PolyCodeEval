@@ -23,15 +23,23 @@ test('paginated tables expose 20, 50, and 100 row sizes', async ({ page }) => {
   await expect(pageSize.locator('option')).toHaveText(['20', '50', '100'])
 })
 
-test('coverage separates measured values from unavailable tasks', async ({ page }) => {
+test('coverage distributions omit task counts', async ({ page }) => {
   await page.goto('#/quality?level=L3')
-  await expect(page.getByText('2250 of 2324 tasks measured · 74 unavailable')).toBeVisible()
+  const chart = page.getByRole('img', { name: 'coverage-distributions visualization' })
+  await expect(chart).toBeVisible()
+  await expect(page.getByText(/tasks measured/)).toHaveCount(0)
   await page.getByRole('combobox', { name: 'Coverage metric' }).selectOption({
     label: 'Branch coverage',
   })
   await page.getByRole('combobox', { name: 'Language', exact: true }).selectOption({ label: 'Go' })
-  await expect(page.getByText('0 of 464 tasks measured · 464 unavailable')).toBeVisible()
-  await expect(page.getByText('Go branch coverage is unavailable.', { exact: false })).toBeVisible()
+  const branchPanel = page.locator('section').filter({
+    has: page.getByRole('heading', { name: 'Branch coverage distributions' }),
+  })
+  await expect(
+    branchPanel.getByText('Go branch coverage is unavailable.', { exact: false }),
+  ).toBeVisible()
+  await expect(branchPanel.getByText('No data available')).toBeVisible()
+  await expect(branchPanel.getByText(/tasks measured/)).toHaveCount(0)
 })
 
 test('prompt quality shows one row per task with three scores and a sortable average', async ({
